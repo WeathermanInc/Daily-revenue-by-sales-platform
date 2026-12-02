@@ -16,6 +16,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
@@ -709,7 +710,10 @@ def load_triple_whale_credentials() -> dict[str, str]:
     ):
         _load_dotenv_file(candidate)
 
-    api_key = os.getenv("TRIPLE_WHALE_API_KEY", "").strip()
+    api_key = (
+        os.getenv("TRIPLE_WHALE_API_KEY", "").strip()
+        or os.getenv("TW_API_KEY", "").strip()
+    )
     shop = (
         os.getenv("TRIPLE_WHALE_SHOP_ID", "").strip()
         or os.getenv("TRIPLE_WHALE_SHOP_DOMAIN", "").strip()
@@ -772,9 +776,15 @@ def fetch_summary_metrics(
     start: date,
     end: date,
 ) -> dict[str, float]:
+    # Triple Whale rejects todayHour=0 / omitted — use current ET hour, floor at 1.
+    try:
+        today_hour = max(1, datetime.now(ZoneInfo("America/New_York")).hour)
+    except Exception:  # noqa: BLE001
+        today_hour = 12
     payload = {
         "shopDomain": shop_id,
         "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "todayHour": today_hour,
     }
     # Some tenants accept shopId; retry with both keys if needed.
     try:
@@ -785,6 +795,7 @@ def fetch_summary_metrics(
             {
                 "shopId": shop_id,
                 "dateRange": {"start": start.isoformat(), "end": end.isoformat()},
+                "todayHour": today_hour,
             },
             api_key,
         )

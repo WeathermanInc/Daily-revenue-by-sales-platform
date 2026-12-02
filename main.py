@@ -2023,22 +2023,108 @@ def build_period_cards(report: DailyReport, days: dict[str, Any]) -> list[Period
     ]
 
 
+def _persist_shopify_ad_spend(report_day: date, spend: Decimal) -> None:
+    """Write/refresh the dated spend entry so dashboards and reruns stay consistent."""
+    json_path = Path(
+        os.environ.get("SHOPIFY_ADS_JSON_PATH", "").strip()
+        or (ROOT / "data" / "shopify_ad_spend.json")
+    )
+    try:
+        payload: dict[str, Any] = {}
+        if json_path.exists():
+            raw = json.loads(json_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                payload = raw
+        payload[report_day.isoformat()] = float(spend)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001 — persistence is best-effort
+        log.warning("Could not persist Shopify ad spend for %s: %s", report_day, exc)
+
+
+def _fetch_triple_whale_day_spend(report_day: date) -> tuple[Decimal, str] | None:
+    """Pull one-day Triple Whale blendedAds for Shopify blended COS / ROAS."""
+    try:
+        # Lazy import keeps the daily path light when TW is unset.
+        from scripts.monthly_deck_sources import (  # noqa: WPS433
+            fetch_summary_metrics,
+            load_triple_whale_credentials,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Triple Whale spend import failed: %s", exc)
+        return None
+
+    creds = load_triple_whale_credentials()
+    api_key = (creds.get("api_key") or "").strip()
+    shop_id = (creds.get("shop_id") or "").strip()
+    if not api_key or not shop_id:
+        return None
+    try:
+        summary = fetch_summary_metrics(
+            api_key=api_key,
+            shop_id=shop_id,
+            start=report_day,
+            end=report_day,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Triple Whale day spend fetch failed for %s: %s", report_day, exc)
+        return None
+
+    for key in ("blendedAds", "blended_ads", "adSpend", "adsSpend", "spend"):
+        if key in summary and summary[key] is not None:
+            spend = money_decimal(summary[key])
+            return spend, f"triple_whale:{key}"
+    log.warning(
+        "Triple Whale summary for %s had no blendedAds keys (got %s)",
+        report_day,
+        sorted(summary.keys())[:20],
+    )
+    return None
+
+
 def resolve_shopify_ad_spend(report_day: date) -> tuple[Decimal, str]:
-    """Resolve Shopify ad spend for a day: env → CSV → JSON → baseline default."""
-    # 1) Explicit single-day override (GitHub secret / .env)
-    spend_raw = os.environ.get("SHOPIFY_AD_SPEND", "").strip()
-    if spend_raw:
-        return money_decimal(spend_raw), "SHOPIFY_AD_SPEND"
+    """Resolve Shopify ad spend for a day.
+
+    Priority (live first — static env secret must NOT pin COS for weeks):
+      1) Dated JSON entry for report_day
+      2) Dated CSV row
+      3) Triple Whale blendedAds for that calendar day
+      4) SHOPIFY_AD_SPEND env (legacy static fallback; logs a warning)
+      5) Sep-10 baseline / $0.00
+    """
+    # 1) Optional JSON map: {"2026-09-10": 1712.27, "default": 1712.27}
+    json_path = Path(
+        os.environ.get("SHOPIFY_ADS_JSON_PATH", "").strip()
+        or (ROOT / "data" / "shopify_ad_spend.json")
+    )
+    if json_path.exists():
+        try:
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and report_day.isoformat() in payload:
+                return (
+                    money_decimal(payload[report_day.isoformat()]),
+                    f"{json_path.name}:{report_day.isoformat()}",
+                )
+        except Exception as exc:
+            log.warning("Shopify ads JSON lookup failed: %s", exc)
 
     # 2) Optional dated CSV (URL or local path)
     csv_url = os.environ.get("SHOPIFY_ADS_CSV_URL", "").strip()
-    csv_path = os.environ.get("SHOPIFY_ADS_CSV_PATH", "").strip() or str(ROOT / "data" / "shopify_ad_spend.csv")
+    csv_path = os.environ.get("SHOPIFY_ADS_CSV_PATH", "").strip() or str(
+        ROOT / "data" / "shopify_ad_spend.csv"
+    )
     if csv_url or Path(csv_path).exists():
         try:
             pd = _pandas()
-            df = _load_sellerboard_csv(csv_url, "shopify-ads") if csv_url else pd.read_csv(csv_path)
+            df = (
+                _load_sellerboard_csv(csv_url, "shopify-ads")
+                if csv_url
+                else pd.read_csv(csv_path)
+            )
             if df is not None and not df.empty:
-                date_col = _first_matching_column(df, ("Date", "Day", "Report Date", "day"))
+                date_col = _first_matching_column(
+                    df, ("Date", "Day", "Report Date", "day")
+                )
                 spend_col = _first_matching_column(
                     df,
                     ("Ad Spend", "Spend", "Amount", "Cost", "Shopify Ad Spend", "Ads"),
@@ -2050,20 +2136,39 @@ def resolve_shopify_ad_spend(report_day: date) -> tuple[Decimal, str]:
         except Exception as exc:
             log.warning("Shopify ads CSV lookup failed: %s", exc)
 
-    # 3) Optional JSON map: {"2026-09-10": 1712.27, "default": 1712.27}
-    json_path = Path(os.environ.get("SHOPIFY_ADS_JSON_PATH", "").strip() or (ROOT / "data" / "shopify_ad_spend.json"))
+    # 3) Live Triple Whale blended ads for the report day
+    tw = _fetch_triple_whale_day_spend(report_day)
+    if tw is not None:
+        spend, source = tw
+        _persist_shopify_ad_spend(report_day, spend)
+        return spend, source
+
+    # 4) Legacy static env fallback (was incorrectly preferred and pinned ~$1712)
+    spend_raw = os.environ.get("SHOPIFY_AD_SPEND", "").strip()
+    if spend_raw:
+        log.warning(
+            "Using static SHOPIFY_AD_SPEND=%s for %s — set Triple Whale creds "
+            "or a dated shopify_ad_spend.json entry for live COS",
+            spend_raw,
+            report_day,
+        )
+        return money_decimal(spend_raw), "SHOPIFY_AD_SPEND(static-fallback)"
+
+    # JSON default only after live sources fail
     if json_path.exists():
         try:
             payload = json.loads(json_path.read_text(encoding="utf-8"))
-            if isinstance(payload, dict):
-                if report_day.isoformat() in payload:
-                    return money_decimal(payload[report_day.isoformat()]), str(json_path)
-                if "default" in payload:
-                    return money_decimal(payload["default"]), f"{json_path}:default"
+            if isinstance(payload, dict) and "default" in payload:
+                log.warning(
+                    "Using shopify_ad_spend.json default=%s for %s",
+                    payload["default"],
+                    report_day,
+                )
+                return money_decimal(payload["default"]), f"{json_path.name}:default"
         except Exception as exc:
-            log.warning("Shopify ads JSON lookup failed: %s", exc)
+            log.warning("Shopify ads JSON default lookup failed: %s", exc)
 
-    # 4) Baseline fallback for Sep 10 verification + safe $0.00 otherwise
+    # 5) Baseline fallback for Sep 10 verification + safe $0.00 otherwise
     if report_day == date(2026, 9, 10):
         return Decimal("1712.27"), "baseline-2026-09-10"
     return Decimal("0.00"), "default-zero"

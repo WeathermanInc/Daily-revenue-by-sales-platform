@@ -83,6 +83,10 @@ jobs:
           BREVO_SENDER_EMAIL: ${{ secrets.BREVO_SENDER_EMAIL }}
           BREVO_SENDER_NAME: ${{ secrets.BREVO_SENDER_NAME }}
           SHOPIFY_AD_SPEND: ${{ secrets.SHOPIFY_AD_SPEND }}
+          # Live Shopify blended COS / ROAS — preferred over static SHOPIFY_AD_SPEND.
+          TRIPLE_WHALE_API_KEY: ${{ secrets.TRIPLE_WHALE_API_KEY }}
+          TRIPLE_WHALE_SHOP_ID: ${{ secrets.TRIPLE_WHALE_SHOP_ID }}
+          TW_API_KEY: ${{ secrets.TW_API_KEY }}
           # Optional Pages site-root override (default: this repo's github.io host).
           DASHBOARD_PUBLIC_URL: ${{ secrets.DASHBOARD_PUBLIC_URL }}
           REPORT_GREETING_NAME: ${{ secrets.REPORT_GREETING_NAME }}
