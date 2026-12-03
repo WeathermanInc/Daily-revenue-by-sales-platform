@@ -60,11 +60,22 @@ def build_email_html(report: DailyReport) -> str:
     )
 
     ads = report.ad_metrics
+    cos_unavailable = ads.shopify_blended_cos is None
+    spend_unavailable = ads.shopify_ad_spend is None
     ad_block = "<br>\n".join(
         [
             f"Amazon Real ACOS: {pct_str(ads.amazon_real_acos, unavailable=ads.amazon_real_acos is None)}",
-            f"Shopify Blended Cost of Sales: {pct_str(ads.shopify_blended_cos if ads.shopify_blended_cos is not None else 0)}",
-            f"Shopify Revenue per Ad Dollar: {mult_str(ads.shopify_revenue_per_ad_dollar if ads.shopify_revenue_per_ad_dollar is not None else 0)}",
+            (
+                f"Shopify Ad Spend: {money_str(ads.shopify_ad_spend, unavailable=spend_unavailable)}"
+            ),
+            (
+                f"Shopify Blended Cost of Sales: "
+                f"{pct_str(ads.shopify_blended_cos, unavailable=cos_unavailable)}"
+            ),
+            (
+                f"Shopify Revenue per Ad Dollar: "
+                f"{mult_str(ads.shopify_revenue_per_ad_dollar, unavailable=ads.shopify_revenue_per_ad_dollar is None)}"
+            ),
         ]
     )
 
