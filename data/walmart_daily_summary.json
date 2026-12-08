@@ -6,7 +6,7 @@
     "Shirts": 0,
     "Umbrellas": 1
   },
-  "generated_at_utc": "2026-12-06T21:53:53.589153Z",
+  "generated_at_utc": "2026-12-08T03:33:02.078453Z",
   "gross_revenue": 69.0,
   "order_count": 1,
   "queried_ship_node_types": [
@@ -33,14 +33,14 @@
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-05",
+  "report_date": "2026-12-06",
   "schema_version": 1,
   "sku_line_items": [
     {
       "category": "Umbrellas",
       "gross_revenue": 69.0,
-      "item_name": "Weatherman Compact Travel Umbrella Auto Open Fiberglass 38 Inches (Black)",
-      "sku": "10001-001-00001-WFS",
+      "item_name": "Weatherman Compact Travel Umbrella Auto Open 38 Inches (Sage)",
+      "sku": "FBM-10001-310-00007",
       "statuses": [
         "Shipped"
       ],
@@ -52,11 +52,11 @@
   "timezone": "America/New_York",
   "total_units": 1,
   "window_local": {
-    "end_exclusive": "2026-12-06T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-05T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-07T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-06T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-06T05:00:00Z",
-    "start_inclusive": "2026-12-05T05:00:00Z"
+    "end_exclusive": "2026-12-07T05:00:00Z",
+    "start_inclusive": "2026-12-06T05:00:00Z"
   }
 }
