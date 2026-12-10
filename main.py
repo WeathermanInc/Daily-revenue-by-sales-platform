@@ -1638,6 +1638,26 @@ def fetch_amazon_sellerboard(
     daily_df = _load_sellerboard_csv(env["SELLERBOARD_DAILY_URL"], "daily")
     product_df = _load_sellerboard_csv(env["SELLERBOARD_PRODUCT_URL"], "product")
     filtered = _filter_daily_rows(daily_df, report_day, label="daily")
+    if filtered.empty:
+        # Quiet $0.00 looks like "Amazon had no sales". If the automation CSV's
+        # newest day is before the target, the feed is stale — fail loudly.
+        date_col = _first_matching_column(
+            daily_df,
+            ("Date", "Day", "Report Date", "Datetime", "Time", "Period", "date"),
+        )
+        if date_col is not None and not daily_df.empty:
+            parsed = _parse_sellerboard_dates(daily_df[date_col])
+            if parsed.notna().any():
+                latest = max(parsed.dropna().dt.date)
+                earliest = min(parsed.dropna().dt.date)
+                if latest < report_day:
+                    raise RuntimeError(
+                        f"Sellerboard daily export is stale "
+                        f"(window {earliest.isoformat()}→{latest.isoformat()}, "
+                        f"need {report_day.isoformat()}). Open Sellerboard → "
+                        "Reports → Automation and refresh SELLERBOARD_DAILY_URL / "
+                        "SELLERBOARD_PRODUCT_URL permanent links (token or schedule)."
+                    )
 
     # Prefer Amazon Seller Central–style totals. Sellerboard automation CSVs often
     # expose SalesOrganic / SalesPPC / SalesSponsored* instead of a single Sales col.
