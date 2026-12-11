@@ -1604,15 +1604,19 @@ def _filter_daily_rows(df: Any, report_day: date, *, label: str = "daily") -> An
         )
         parseable = int(parsed.notna().sum())
         unique_days = sorted({d.isoformat() for d in parsed.dropna().dt.date.unique()})
+        # Show the newest days — a frozen lag window is what usually breaks Amazon.
+        window_preview = (
+            unique_days[-12:] if len(unique_days) > 12 else unique_days
+        )
         log.warning(
             "Sellerboard %s: no exact date match for target=%s "
-            "(parsed %s/%s rows; unique_days=%s; sample_raw=%s; sample_parsed=%s). "
+            "(parsed %s/%s rows; newest_days=%s; sample_raw=%s; sample_parsed=%s). "
             "Using $0.00 for this slice (refusing multi-day full-export sum)",
             label,
             target,
             parseable,
             len(df),
-            unique_days[:12],
+            window_preview,
             sample_raw,
             sample_parsed,
         )
@@ -1631,33 +1635,69 @@ def _filter_daily_rows(df: Any, report_day: date, *, label: str = "daily") -> An
     return matched
 
 
+def _sellerboard_stale_message(
+    daily_df: Any, report_day: date
+) -> str | None:
+    """Return a stale-feed error when the automation CSV ends before report_day."""
+    if daily_df is None or getattr(daily_df, "empty", True):
+        return None
+    date_col = _first_matching_column(
+        daily_df,
+        ("Date", "Day", "Report Date", "Datetime", "Time", "Period", "date"),
+    )
+    if date_col is None:
+        return None
+    parsed = _parse_sellerboard_dates(daily_df[date_col])
+    if not parsed.notna().any():
+        return None
+    latest = max(parsed.dropna().dt.date)
+    earliest = min(parsed.dropna().dt.date)
+    if latest >= report_day:
+        return None
+    return (
+        f"Sellerboard daily export is stale "
+        f"(window {earliest.isoformat()}→{latest.isoformat()}, "
+        f"need {report_day.isoformat()}). Open Sellerboard → "
+        "Reports → Automation and refresh SELLERBOARD_DAILY_URL / "
+        "SELLERBOARD_PRODUCT_URL permanent links (token or schedule)."
+    )
+
+
 def fetch_amazon_sellerboard(
     report_day: date,
 ) -> tuple[PlatformMetrics, dict[str, int], list[SkuRow], Decimal | None, Any]:
     env = require_env("SELLERBOARD_DAILY_URL", "SELLERBOARD_PRODUCT_URL")
-    daily_df = _load_sellerboard_csv(env["SELLERBOARD_DAILY_URL"], "daily")
-    product_df = _load_sellerboard_csv(env["SELLERBOARD_PRODUCT_URL"], "product")
-    filtered = _filter_daily_rows(daily_df, report_day, label="daily")
-    if filtered.empty:
-        # Quiet $0.00 looks like "Amazon had no sales". If the automation CSV's
-        # newest day is before the target, the feed is stale — fail loudly.
-        date_col = _first_matching_column(
-            daily_df,
-            ("Date", "Day", "Report Date", "Datetime", "Time", "Period", "date"),
+    # Sellerboard automation often lags the calendar day by a few hours. Retry
+    # briefly so a 07:00–14:00 UTC cron does not email Amazon as Unavailable.
+    attempts = max(1, int(os.getenv("SELLERBOARD_STALE_RETRIES", "4") or "4"))
+    delay_s = max(0, int(os.getenv("SELLERBOARD_STALE_RETRY_SECONDS", "90") or "90"))
+    daily_df = None
+    product_df = None
+    filtered = None
+    stale_msg: str | None = None
+    for attempt in range(1, attempts + 1):
+        daily_df = _load_sellerboard_csv(env["SELLERBOARD_DAILY_URL"], "daily")
+        product_df = _load_sellerboard_csv(env["SELLERBOARD_PRODUCT_URL"], "product")
+        filtered = _filter_daily_rows(daily_df, report_day, label="daily")
+        if not filtered.empty:
+            stale_msg = None
+            break
+        stale_msg = _sellerboard_stale_message(daily_df, report_day)
+        if not stale_msg:
+            break
+        if attempt >= attempts:
+            raise RuntimeError(stale_msg)
+        log.warning(
+            "Sellerboard stale for %s (attempt %s/%s) — sleeping %ss then retrying",
+            report_day.isoformat(),
+            attempt,
+            attempts,
+            delay_s,
         )
-        if date_col is not None and not daily_df.empty:
-            parsed = _parse_sellerboard_dates(daily_df[date_col])
-            if parsed.notna().any():
-                latest = max(parsed.dropna().dt.date)
-                earliest = min(parsed.dropna().dt.date)
-                if latest < report_day:
-                    raise RuntimeError(
-                        f"Sellerboard daily export is stale "
-                        f"(window {earliest.isoformat()}→{latest.isoformat()}, "
-                        f"need {report_day.isoformat()}). Open Sellerboard → "
-                        "Reports → Automation and refresh SELLERBOARD_DAILY_URL / "
-                        "SELLERBOARD_PRODUCT_URL permanent links (token or schedule)."
-                    )
+        time.sleep(delay_s)
+    assert daily_df is not None and product_df is not None and filtered is not None
+    if filtered.empty and stale_msg:
+        raise RuntimeError(stale_msg)
 
     # Prefer Amazon Seller Central–style totals. Sellerboard automation CSVs often
     # expose SalesOrganic / SalesPPC / SalesSponsored* instead of a single Sales col.
@@ -2413,7 +2453,9 @@ def assemble_report(report_day: date) -> DailyReport:
             log.error("Sellerboard/Amazon ingestion failed — Unavailable reason: %s", reason)
         log.exception("Sellerboard/Amazon ingestion stacktrace")
         archived = platform_metrics_from_archive(report_day, "amazon")
-        if archived is not None:
+        # Never fall back to a prior $0 / Unavailable Amazon row — that just
+        # re-publishes the stale-feed failure as if Amazon had no sales.
+        if archived is not None and float(archived.revenue or 0) > 0:
             archived.note = (
                 f"Archive fallback after Sellerboard failure: {reason}"
             )[:500]
@@ -3213,6 +3255,22 @@ def run(
         if not any(p.available for p in report.platforms.values()):
             log.error("All channels unavailable")
             return 2
+        return 0
+
+    amazon = report.platforms.get("amazon")
+    amazon_stale = bool(
+        amazon
+        and not amazon.available
+        and "Sellerboard daily export is stale" in (amazon.error or "")
+    )
+    # Scheduled runs: do not email an incomplete Amazon day. Backup cron will
+    # retry once Sellerboard catches up (see backup_schedule_should_skip.py).
+    if amazon_stale and (os.getenv("SCHEDULE_CRON") or "").strip():
+        log.warning(
+            "Deferring Brevo email for %s — Amazon Sellerboard still stale. "
+            "Dashboard/archive written; backup schedule will resend when ready.",
+            report.report_day.isoformat(),
+        )
         return 0
 
     try:
