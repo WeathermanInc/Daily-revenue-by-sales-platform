@@ -4,11 +4,11 @@
     "Other": 0,
     "Ponchos": 0,
     "Shirts": 0,
-    "Umbrellas": 4
+    "Umbrellas": 5
   },
-  "generated_at_utc": "2026-12-10T05:03:53.360345Z",
-  "gross_revenue": 214.4,
-  "order_count": 4,
+  "generated_at_utc": "2026-12-11T07:08:43.534508Z",
+  "gross_revenue": 269.59,
+  "order_count": 5,
   "queried_ship_node_types": [
     "SellerFulfilled",
     "WFSFulfilled"
@@ -24,35 +24,25 @@
     "SellerFulfilled:Created": 0,
     "SellerFulfilled:Delivered": 0,
     "SellerFulfilled:Shipped": 0,
-    "WFSFulfilled:Acknowledged": 1,
+    "WFSFulfilled:Acknowledged": 4,
     "WFSFulfilled:Created": 0,
     "WFSFulfilled:Delivered": 0,
-    "WFSFulfilled:Shipped": 3
+    "WFSFulfilled:Shipped": 1
   },
   "reconciliation": {
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-09",
+  "report_date": "2026-12-10",
   "schema_version": 1,
   "sku_line_items": [
     {
       "category": "Umbrellas",
       "gross_revenue": 67.2,
-      "item_name": "Weatherman Walk Stick Umbrella, Wind-Resistant, 43.5 in (Sage)",
-      "sku": "FBM-11005-310-00002",
+      "item_name": "Weatherman Walk Stick Umbrella, Wind-Resistant, 43.5 in (Navy Blue)",
+      "sku": "11005-600-221-55",
       "statuses": [
-        "Shipped"
-      ],
-      "units": 1
-    },
-    {
-      "category": "Umbrellas",
-      "gross_revenue": 60.0,
-      "item_name": "Weatherman Trek Umbrella, 40 in, Auto Open (Red)",
-      "sku": "12005-200-221-51-WFS",
-      "statuses": [
-        "Shipped"
+        "Acknowledged"
       ],
       "units": 1
     },
@@ -62,17 +52,37 @@
       "item_name": "Weatherman Trek Umbrella, 40 in, Auto Open (Sage)",
       "sku": "FBM-12005-310-00003",
       "statuses": [
-        "Shipped"
+        "Acknowledged"
       ],
       "units": 1
     },
     {
       "category": "Umbrellas",
-      "gross_revenue": 27.2,
-      "item_name": "Weatherman Kids Stick Umbrella Lightweight Soft Edge Design",
-      "sku": "1K000-200-00012-WFS",
+      "gross_revenue": 55.99,
+      "item_name": "Weatherman Trek Umbrella, 40 in, Auto Open (Black)",
+      "sku": "FBM-12005-001-221-51",
       "statuses": [
         "Acknowledged"
+      ],
+      "units": 1
+    },
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 55.2,
+      "item_name": "Weatherman Compact Travel Umbrella Auto Open Fiberglass 38 Inches (Black)",
+      "sku": "10001-001-00001-WFS",
+      "statuses": [
+        "Acknowledged"
+      ],
+      "units": 1
+    },
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 31.2,
+      "item_name": "Weatherman Daniel Tiger\u2019s Neighborhood Kids Umbrella (Katerina Kittycat)",
+      "sku": "1K001-DT2-00009-WFS",
+      "statuses": [
+        "Shipped"
       ],
       "units": 1
     }
@@ -80,13 +90,13 @@
   "source": "Walmart Marketplace Orders API",
   "status": "complete",
   "timezone": "America/New_York",
-  "total_units": 4,
+  "total_units": 5,
   "window_local": {
-    "end_exclusive": "2026-12-10T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-09T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-11T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-10T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-10T05:00:00Z",
-    "start_inclusive": "2026-12-09T05:00:00Z"
+    "end_exclusive": "2026-12-11T05:00:00Z",
+    "start_inclusive": "2026-12-10T05:00:00Z"
   }
 }
