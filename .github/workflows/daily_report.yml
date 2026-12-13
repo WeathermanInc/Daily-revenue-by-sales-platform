@@ -2,8 +2,14 @@ name: Daily Revenue Report Pipeline
 
 on:
   schedule:
-    # Daily at 14:35 UTC (10:35 AM Eastern / EDT)
-    - cron: '35 14 * * *'
+    # Sellerboard automation often lags ~12–18h behind the ET calendar day.
+    # Run later so Amazon is usually present; keep catch-ups if it is not.
+    # Primary ~12:00 CT / 18:00 UTC (GitHub cron can still drift hours late).
+    - cron: '0 18 * * *'
+    # Afternoon catch-up ~16:00 CT / 22:00 UTC.
+    - cron: '0 22 * * *'
+    # Late catch-up ~23:00 CT / 05:00 UTC next calendar day UTC.
+    - cron: '0 5 * * *'
   workflow_dispatch:
     inputs:
       send_email:
@@ -96,6 +102,11 @@ jobs:
           MIRAKL_BASE_URL: ${{ secrets.MIRAKL_BASE_URL }}
           SKIP_EMAIL: ${{ github.event.inputs.send_email == 'false' }}
           REPORT_DATE: ${{ github.event.inputs.target_date }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          # Shorter retries — afternoon/evening crons should already see yesterday.
+          SELLERBOARD_STALE_RETRIES: "2"
+          SELLERBOARD_STALE_RETRY_SECONDS: "45"
         run: |
           ARGS=()
           if [ -n "${{ github.event.inputs.target_date }}" ]; then
@@ -110,7 +121,15 @@ jobs:
             # Full-month backfill always skips email (bulk job).
             ARGS+=(--backfill --skip-email)
           fi
-          echo "Running: python main.py ${ARGS[*]}"
+          # Catch-up crons: skip only when yesterday ET already has Amazon revenue.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${SCHEDULE_CRON}" != "0 18 * * *" ]; then
+            if python scripts/backup_schedule_should_skip.py; then
+              echo "Catch-up schedule: yesterday ET already has Amazon — skipping duplicate run"
+              exit 0
+            fi
+            echo "Catch-up schedule: Amazon incomplete for yesterday ET — running"
+          fi
+          echo "Running: python main.py ${ARGS[*]} (event=${{ github.event_name }} schedule=${SCHEDULE_CRON})"
           python main.py "${ARGS[@]}"
 
       - name: Commit dashboard + archive artifacts

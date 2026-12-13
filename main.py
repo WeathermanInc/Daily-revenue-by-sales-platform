@@ -1386,17 +1386,82 @@ def _sum_sellerboard_metric_group(
     return Decimal("0"), []
 
 
-def _load_sellerboard_csv(url: str, label: str) -> Any:
+def sellerboard_automation_token(url: str) -> str:
+    """Extract automation auth token from ``token=`` or Sellerboard ``t=`` query params."""
     try:
-        response = http_request("GET", url, headers={"Accept": "text/csv,*/*"})
+        from urllib.parse import parse_qs, urlparse
+
+        qs = parse_qs(urlparse((url or "").strip()).query)
+    except Exception:  # noqa: BLE001
+        return ""
+    return (qs.get("token") or qs.get("t") or [""])[0]
+
+
+def sellerboard_url_looks_placeholder(url: str) -> bool:
+    """True when URL is missing, from .env.example, or has a stub id/token."""
+    text = (url or "").strip()
+    if not text:
+        return True
+    if "sellerboard.com" not in text.lower():
+        return True
+    lowered = text.lower()
+    if "id=xxx" in lowered or "token=xxx" in lowered or "t=xxx" in lowered:
+        return True
+    if "id=yyy" in lowered or "token=yyy" in lowered or "t=yyy" in lowered:
+        return True
+    # Real automation tokens are long; stub values are 3-char placeholders.
+    try:
+        from urllib.parse import parse_qs, urlparse
+
+        qs = parse_qs(urlparse(text).query)
+        token = sellerboard_automation_token(text)
+        report_id = (qs.get("id") or [""])[0]
+    except Exception:  # noqa: BLE001
+        return True
+    if not token or not report_id:
+        return True
+    if len(token) < 12 or len(report_id) < 8:
+        return True
+    if token.lower() in {"xxx", "yyy", "your_token", "token"}:
+        return True
+    return False
+
+
+def validate_sellerboard_automation_url(url: str, label: str) -> str:
+    """Return a cleaned URL or raise with a clear local-vs-Actions guidance."""
+    cleaned = (url or "").strip().strip('"').strip("'")
+    if sellerboard_url_looks_placeholder(cleaned):
+        raise RuntimeError(
+            f"Sellerboard {label} URL is missing or still a placeholder "
+            f"(e.g. id=xxx&token=xxx from .env.example). Paste the permanent "
+            "Automation link from Sellerboard → Reports → Automation into "
+            "local .env and GitHub Actions secrets SELLERBOARD_DAILY_URL / "
+            "SELLERBOARD_PRODUCT_URL. Auth is query-token based — there is no "
+            "separate API key header to refresh."
+        )
+    return cleaned
+
+
+def _load_sellerboard_csv(url: str, label: str) -> Any:
+    url = validate_sellerboard_automation_url(url, label)
+    try:
+        response = http_request(
+            "GET",
+            url,
+            headers={
+                "Accept": "text/csv,*/*",
+                "User-Agent": "WeathermanDailyRevenue/1.0 (+sellerboard-automation)",
+            },
+        )
     except RuntimeError as exc:
         text = str(exc)
         if "HTTP 401" in text or "→ HTTP 401" in text:
             raise RuntimeError(
                 f"Sellerboard {label} URL returned HTTP 401 Unauthorized. "
-                "Verify GitHub Actions secrets SELLERBOARD_DAILY_URL and "
-                "SELLERBOARD_PRODUCT_URL are current permanent automation links "
-                f"(token in URL may have been rotated). Detail: {text}"
+                "The automation link token was rejected (rotated/revoked) or "
+                "the local .env still has placeholders. Re-copy permanent links "
+                "from Sellerboard Automation into .env and GitHub secrets "
+                f"SELLERBOARD_DAILY_URL / SELLERBOARD_PRODUCT_URL. Detail: {text}"
             ) from exc
         if "HTTP 403" in text or "→ HTTP 403" in text:
             raise RuntimeError(
@@ -3263,13 +3328,18 @@ def run(
         and not amazon.available
         and "Sellerboard daily export is stale" in (amazon.error or "")
     )
-    # Scheduled runs: do not email an incomplete Amazon day. Backup cron will
-    # retry once Sellerboard catches up (see backup_schedule_should_skip.py).
-    if amazon_stale and (os.getenv("SCHEDULE_CRON") or "").strip():
+    # Never email an Amazon-stale day unless explicitly overridden. Prior
+    # SCHEDULE_CRON gating failed when github.event.schedule was empty on
+    # delayed crons — incomplete Amazon emails still went to Rick.
+    allow_incomplete = env_flag("ALLOW_INCOMPLETE_AMAZON_EMAIL")
+    if amazon_stale and not allow_incomplete:
         log.warning(
-            "Deferring Brevo email for %s — Amazon Sellerboard still stale. "
-            "Dashboard/archive written; backup schedule will resend when ready.",
+            "Deferring Brevo email for %s — Amazon Sellerboard still stale "
+            "(event=%s schedule=%r). Dashboard/archive written; later cron "
+            "will resend once Sellerboard includes the day.",
             report.report_day.isoformat(),
+            os.getenv("GITHUB_EVENT_NAME", ""),
+            os.getenv("SCHEDULE_CRON", ""),
         )
         return 0
 
