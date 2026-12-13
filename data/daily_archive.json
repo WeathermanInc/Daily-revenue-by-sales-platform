@@ -4739,10 +4739,10 @@
     "2026-12-11": {
       "platforms": {
         "amazon": {
-          "available": false,
-          "orders": 0,
-          "revenue": 0.0,
-          "units": 0
+          "available": true,
+          "orders": 250,
+          "revenue": 15555.08,
+          "units": 265
         },
         "dsg": {
           "available": true,
@@ -4770,8 +4770,8 @@
         }
       },
       "report_date": "2026-12-11",
-      "total_revenue": 8821.08,
-      "total_units": 169
+      "total_revenue": 24376.16,
+      "total_units": 434
     },
     "2026-12-12": {
       "platforms": {
