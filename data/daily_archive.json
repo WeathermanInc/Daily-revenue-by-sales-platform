@@ -4813,10 +4813,10 @@
     "2026-12-13": {
       "platforms": {
         "amazon": {
-          "available": false,
-          "orders": 0,
-          "revenue": 0.0,
-          "units": 0
+          "available": true,
+          "orders": 259,
+          "revenue": 18391.04,
+          "units": 270
         },
         "dsg": {
           "available": true,
@@ -4844,8 +4844,8 @@
         }
       },
       "report_date": "2026-12-13",
-      "total_revenue": 12164.76,
-      "total_units": 245
+      "total_revenue": 30555.800000000003,
+      "total_units": 515
     }
   }
 }
