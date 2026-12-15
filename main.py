@@ -2342,13 +2342,11 @@ def compute_ad_metrics(
 ) -> AdMetrics:
     day = report_day or previous_day_et()
     spend, spend_source = resolve_shopify_ad_spend(day)
-    shopify_revenue = sum(
-        (
-            report_platforms[k].revenue
-            for k in ("shopify_direct", "dsg", "nordstrom")
-            if report_platforms.get(k) and report_platforms[k].available
-        ),
-        Decimal("0"),
+    # Meta + Google Ads (Triple Whale blendedAds) drive Shopify Direct only.
+    # Excluding DSG/Nordstrom aligns COS & ROAS with Triple Whale MER/ROAS.
+    direct = report_platforms.get("shopify_direct")
+    shopify_revenue = (
+        direct.revenue if (direct and direct.available) else Decimal("0")
     )
     spend_unavailable = spend_source == "unavailable" or spend_source.startswith(
         "unavailable:"

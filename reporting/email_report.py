@@ -69,11 +69,11 @@ def build_email_html(report: DailyReport) -> str:
                 f"Shopify Ad Spend: {money_str(ads.shopify_ad_spend, unavailable=spend_unavailable)}"
             ),
             (
-                f"Shopify Blended Cost of Sales: "
+                f"Shopify Direct Blended Cost of Sales: "
                 f"{pct_str(ads.shopify_blended_cos, unavailable=cos_unavailable)}"
             ),
             (
-                f"Shopify Revenue per Ad Dollar: "
+                f"Shopify Direct Revenue per Ad Dollar: "
                 f"{mult_str(ads.shopify_revenue_per_ad_dollar, unavailable=ads.shopify_revenue_per_ad_dollar is None)}"
             ),
         ]
