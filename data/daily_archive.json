@@ -4815,7 +4815,7 @@
         "amazon": {
           "available": true,
           "orders": 259,
-          "revenue": 18391.04,
+          "revenue": 18390.62,
           "units": 270
         },
         "dsg": {
@@ -4844,7 +4844,7 @@
         }
       },
       "report_date": "2026-12-13",
-      "total_revenue": 30555.800000000003,
+      "total_revenue": 30555.38,
       "total_units": 515
     }
   }
