@@ -4,10 +4,10 @@
     "Other": 0,
     "Ponchos": 0,
     "Shirts": 0,
-    "Umbrellas": 4
+    "Umbrellas": 5
   },
-  "generated_at_utc": "2026-12-14T05:06:09.668577Z",
-  "gross_revenue": 288.99,
+  "generated_at_utc": "2026-12-15T11:28:38.818941Z",
+  "gross_revenue": 250.0,
   "order_count": 4,
   "queried_ship_node_types": [
     "SellerFulfilled",
@@ -24,45 +24,56 @@
     "SellerFulfilled:Created": 0,
     "SellerFulfilled:Delivered": 0,
     "SellerFulfilled:Shipped": 0,
-    "WFSFulfilled:Acknowledged": 4,
+    "WFSFulfilled:Acknowledged": 1,
     "WFSFulfilled:Created": 0,
     "WFSFulfilled:Delivered": 0,
-    "WFSFulfilled:Shipped": 0
+    "WFSFulfilled:Shipped": 3
   },
   "reconciliation": {
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-13",
+  "report_date": "2026-12-14",
   "schema_version": 1,
   "sku_line_items": [
     {
       "category": "Umbrellas",
-      "gross_revenue": 153.0,
-      "item_name": "Weatherman Stick Umbrella Auto Open Fiberglass 44 Inches (Black)",
-      "sku": "FBM-11005-001-221-55",
+      "gross_revenue": 73.0,
+      "item_name": "Weatherman Daniel Tiger\u2019s Neighborhood Kids Umbrella (Katerina Kittycat)",
+      "sku": "1K001-DT2-00009-WFS",
       "statuses": [
-        "Acknowledged"
+        "Acknowledged",
+        "Shipped"
       ],
       "units": 2
     },
     {
       "category": "Umbrellas",
-      "gross_revenue": 76.79,
-      "item_name": "Weatherman Golf Umbrella, 66 in Arc, UPF 50+, Wind Resistant (Red)",
-      "sku": "14M00-200-00011-WFS",
+      "gross_revenue": 69.0,
+      "item_name": "Weatherman Compact Travel Umbrella Auto Open 38 Inches (Red)",
+      "sku": "10000-200-419-44-WFS",
       "statuses": [
-        "Acknowledged"
+        "Shipped"
       ],
       "units": 1
     },
     {
       "category": "Umbrellas",
-      "gross_revenue": 59.2,
-      "item_name": "Weatherman Compact Travel Umbrella Auto Open 38 Inches (Sage)",
-      "sku": "FBM-10001-310-00007",
+      "gross_revenue": 69.0,
+      "item_name": "Weatherman Travel Umbrella, 38 in, Auto Open and Close (Navy blue)",
+      "sku": "FBM-10001-600-00003",
       "statuses": [
-        "Acknowledged"
+        "Shipped"
+      ],
+      "units": 1
+    },
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 39.0,
+      "item_name": "Weatherman Kids Stick Umbrella 29 Inches Soft Edge (Daniel Tiger)",
+      "sku": "1K001-DT1-00001-WFS",
+      "statuses": [
+        "Shipped"
       ],
       "units": 1
     }
@@ -70,13 +81,13 @@
   "source": "Walmart Marketplace Orders API",
   "status": "complete",
   "timezone": "America/New_York",
-  "total_units": 4,
+  "total_units": 5,
   "window_local": {
-    "end_exclusive": "2026-12-14T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-13T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-15T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-14T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-14T05:00:00Z",
-    "start_inclusive": "2026-12-13T05:00:00Z"
+    "end_exclusive": "2026-12-15T05:00:00Z",
+    "start_inclusive": "2026-12-14T05:00:00Z"
   }
 }
