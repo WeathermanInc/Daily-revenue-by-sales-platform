@@ -4883,6 +4883,43 @@
       "report_date": "2026-12-14",
       "total_revenue": 52747.31,
       "total_units": 839
+    },
+    "2026-12-15": {
+      "platforms": {
+        "amazon": {
+          "available": false,
+          "orders": 0,
+          "revenue": 0.0,
+          "units": 0
+        },
+        "dsg": {
+          "available": true,
+          "orders": 14,
+          "revenue": 484.9,
+          "units": 15
+        },
+        "nordstrom": {
+          "available": true,
+          "orders": 39,
+          "revenue": 2314.0,
+          "units": 41
+        },
+        "shopify_direct": {
+          "available": true,
+          "orders": 107,
+          "revenue": 11045.18,
+          "units": 225
+        },
+        "walmart": {
+          "available": true,
+          "orders": 1,
+          "revenue": 69.0,
+          "units": 1
+        }
+      },
+      "report_date": "2026-12-15",
+      "total_revenue": 13913.08,
+      "total_units": 282
     }
   }
 }
