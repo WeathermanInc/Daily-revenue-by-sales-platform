@@ -4,11 +4,11 @@
     "Other": 0,
     "Ponchos": 0,
     "Shirts": 0,
-    "Umbrellas": 1
+    "Umbrellas": 2
   },
-  "generated_at_utc": "2026-12-16T22:12:56.479833Z",
-  "gross_revenue": 69.0,
-  "order_count": 1,
+  "generated_at_utc": "2026-12-17T19:02:13.347618Z",
+  "gross_revenue": 98.2,
+  "order_count": 2,
   "queried_ship_node_types": [
     "SellerFulfilled",
     "WFSFulfilled"
@@ -24,7 +24,7 @@
     "SellerFulfilled:Created": 0,
     "SellerFulfilled:Delivered": 0,
     "SellerFulfilled:Shipped": 0,
-    "WFSFulfilled:Acknowledged": 0,
+    "WFSFulfilled:Acknowledged": 1,
     "WFSFulfilled:Created": 0,
     "WFSFulfilled:Delivered": 0,
     "WFSFulfilled:Shipped": 1
@@ -33,14 +33,24 @@
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-15",
+  "report_date": "2026-12-16",
   "schema_version": 1,
   "sku_line_items": [
     {
       "category": "Umbrellas",
-      "gross_revenue": 69.0,
-      "item_name": "Weatherman Compact Travel Umbrella Auto Open Fiberglass 38 Inches (Black)",
-      "sku": "10001-001-00001-WFS",
+      "gross_revenue": 59.2,
+      "item_name": "Weatherman Compact Travel Umbrella Auto Open 38 Inches (Sage)",
+      "sku": "FBM-10001-310-00007",
+      "statuses": [
+        "Acknowledged"
+      ],
+      "units": 1
+    },
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 39.0,
+      "item_name": "Weatherman Folds of Honor Kids Umbrella, UPF 50+ (Guiding Light)",
+      "sku": "1K001-900-00017-WFS",
       "statuses": [
         "Shipped"
       ],
@@ -50,13 +60,13 @@
   "source": "Walmart Marketplace Orders API",
   "status": "complete",
   "timezone": "America/New_York",
-  "total_units": 1,
+  "total_units": 2,
   "window_local": {
-    "end_exclusive": "2026-12-16T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-15T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-17T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-16T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-16T05:00:00Z",
-    "start_inclusive": "2026-12-15T05:00:00Z"
+    "end_exclusive": "2026-12-17T05:00:00Z",
+    "start_inclusive": "2026-12-16T05:00:00Z"
   }
 }
