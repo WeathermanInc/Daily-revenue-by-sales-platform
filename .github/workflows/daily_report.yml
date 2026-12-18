@@ -119,13 +119,14 @@ jobs:
             ARGS+=(--backfill --skip-email)
           fi
           # All scheduled slots skip once yesterday ET already has Amazon > 0
-          # (prevents duplicate emails after morning delivery or manual resend).
+          # and a persisted Shopify Ad Spend entry (prevents duplicate emails
+          # after morning delivery while allowing catch-up retries on outages).
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if python scripts/backup_schedule_should_skip.py; then
-              echo "Schedule check: yesterday ET already complete with Amazon — skipping duplicate run"
+              echo "Schedule check: yesterday ET already complete (Amazon + Shopify Ad Spend) — skipping duplicate run"
               exit 0
             fi
-            echo "Schedule check: yesterday ET missing or Amazon incomplete — running"
+            echo "Schedule check: yesterday ET missing or Amazon/Shopify Ad Spend incomplete — running"
           fi
           echo "Running: python main.py ${ARGS[*]} (event=${{ github.event_name }} schedule=${SCHEDULE_CRON})"
           python main.py "${ARGS[@]}"

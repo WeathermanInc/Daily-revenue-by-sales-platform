@@ -2167,11 +2167,63 @@ def _persist_shopify_ad_spend(report_day: date, spend: Decimal) -> None:
         log.warning("Could not persist Shopify ad spend for %s: %s", report_day, exc)
 
 
+_TW_DAY_SPEND_CACHE: dict[date, tuple[Decimal, str]] = {}
+
+# Paid Shopify-driving ad spend keys in Triple Whale summary-page (excluding
+# amazonAds and walmartAdsSpend so fallback sum matches blendedAds).
+_TW_SHOPIFY_SUMMARY_SPEND_KEYS: tuple[str, ...] = (
+    "facebookAds",
+    "googleAds",
+    "tiktokAds",
+    "pinterestAds",
+    "snapchatAds",
+    "bingAdSpend",
+    "twitterAds",
+    "linkedinSpend",
+    "redditSpend",
+    "applovinSpend",
+    "taboolaSpend",
+    "outbrainSpend",
+    "criteoSpend",
+    "adrollSpend",
+    "mountainSpend",
+    "vibeSpend",
+    "stackadaptSpend",
+    "customSpends",
+    "totalCustomAdSpends",
+)
+
+# Channels in Triple Whale pixel_joined_table that do not drive Shopify Direct.
+_TW_PIXEL_EXCLUDED_CHANNELS: frozenset[str] = frozenset(
+    {"amazon", "amazon-ads", "amazon_ads", "walmart", "walmart-ads", "walmart_ads"}
+)
+
+
+def _extract_tw_summary_spend(summary: dict[str, Any]) -> tuple[Decimal, str] | None:
+    """Extract Shopify blended ad spend from Triple Whale summary metrics."""
+    for key in ("blendedAds", "blended_ads", "adSpend", "adsSpend", "spend"):
+        if key in summary and summary[key] is not None:
+            return money_decimal(summary[key]), f"triple_whale:{key}"
+    present = [
+        k for k in _TW_SHOPIFY_SUMMARY_SPEND_KEYS
+        if k in summary and summary[k] is not None
+    ]
+    if present:
+        total = sum((Decimal(str(summary[k])) for k in present), Decimal("0"))
+        return money_decimal(total), "triple_whale:channels_sum"
+    return None
+
+
 def _fetch_triple_whale_day_spend(report_day: date) -> tuple[Decimal, str] | None:
     """Pull one-day Triple Whale blendedAds for Shopify blended COS / ROAS."""
+    cached = _TW_DAY_SPEND_CACHE.get(report_day)
+    if cached is not None:
+        return cached
+
     try:
         # Lazy import keeps the daily path light when TW is unset.
         from scripts.monthly_deck_sources import (  # noqa: WPS433
+            fetch_pixel_channels,
             fetch_summary_metrics,
             load_triple_whale_credentials,
         )
@@ -2201,8 +2253,8 @@ def _fetch_triple_whale_day_spend(report_day: date) -> tuple[Decimal, str] | Non
         return None
 
     last_exc: Exception | None = None
-    summary: dict[str, Any] | None = None
     for idx, api_key in enumerate(keys):
+        # 1) Primary: summary-page/get-data (with built-in retry/backoff)
         try:
             summary = fetch_summary_metrics(
                 api_key=api_key,
@@ -2210,35 +2262,67 @@ def _fetch_triple_whale_day_spend(report_day: date) -> tuple[Decimal, str] | Non
                 start=report_day,
                 end=report_day,
             )
-            break
+            extracted = _extract_tw_summary_spend(summary)
+            if extracted is not None:
+                _TW_DAY_SPEND_CACHE[report_day] = extracted
+                return extracted
+            log.warning(
+                "Triple Whale summary for %s had no blendedAds/channel spend keys (got %s)",
+                report_day,
+                sorted(summary.keys())[:20],
+            )
         except Exception as exc:  # noqa: BLE001
             last_exc = exc
             log.warning(
-                "Triple Whale day spend fetch failed for %s (key %s/%s): %s",
+                "Triple Whale summary spend fetch failed for %s (key %s/%s): %s",
                 report_day,
                 idx + 1,
                 len(keys),
                 exc,
             )
-    if summary is None:
-        if last_exc is not None:
-            log.error(
-                "Triple Whale spend unavailable for %s after %s key(s): %s",
-                report_day,
-                len(keys),
-                last_exc,
-            )
-        return None
 
-    for key in ("blendedAds", "blended_ads", "adSpend", "adsSpend", "spend"):
-        if key in summary and summary[key] is not None:
-            spend = money_decimal(summary[key])
-            return spend, f"triple_whale:{key}"
-    log.warning(
-        "Triple Whale summary for %s had no blendedAds keys (got %s)",
-        report_day,
-        sorted(summary.keys())[:20],
-    )
+        # 2) Secondary independent endpoint: orcabase SQL pixel_joined_table
+        try:
+            channels = fetch_pixel_channels(
+                api_key=api_key,
+                shop_id=shop_id,
+                start=report_day,
+                end=report_day,
+            )
+            if channels:
+                non_marketplace = sum(
+                    (
+                        Decimal(str(row.get("spend") or 0))
+                        for ch_name, row in channels.items()
+                        if ch_name.strip().lower() not in _TW_PIXEL_EXCLUDED_CHANNELS
+                    ),
+                    Decimal("0"),
+                )
+                result = (money_decimal(non_marketplace), "triple_whale:pixel_sql")
+                log.info(
+                    "Triple Whale pixel SQL fallback succeeded for %s: spend=%s",
+                    report_day,
+                    result[0],
+                )
+                _TW_DAY_SPEND_CACHE[report_day] = result
+                return result
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            log.warning(
+                "Triple Whale pixel SQL spend fetch failed for %s (key %s/%s): %s",
+                report_day,
+                idx + 1,
+                len(keys),
+                exc,
+            )
+
+    if last_exc is not None:
+        log.error(
+            "Triple Whale spend unavailable for %s after %s key(s): %s",
+            report_day,
+            len(keys),
+            last_exc,
+        )
     return None
 
 
@@ -3329,12 +3413,35 @@ def run(
     # Never email an Amazon-stale day unless explicitly overridden. Prior
     # SCHEDULE_CRON gating failed when github.event.schedule was empty on
     # delayed crons — incomplete Amazon emails still went to Rick.
-    allow_incomplete = env_flag("ALLOW_INCOMPLETE_AMAZON_EMAIL")
+    allow_incomplete = (
+        env_flag("ALLOW_INCOMPLETE_AMAZON_EMAIL")
+        or env_flag("ALLOW_INCOMPLETE_EMAIL")
+    )
     if amazon_stale and not allow_incomplete:
         log.warning(
             "Deferring Brevo email for %s — Amazon Sellerboard still stale "
             "(event=%s schedule=%r). Dashboard/archive written; later cron "
             "will resend once Sellerboard includes the day.",
+            report.report_day.isoformat(),
+            os.getenv("GITHUB_EVENT_NAME", ""),
+            os.getenv("SCHEDULE_CRON", ""),
+        )
+        return 0
+
+    shopify_direct = report.platforms.get("shopify_direct")
+    shopify_ad_spend_missing = bool(
+        report.ad_metrics.shopify_ad_spend is None
+        and (shopify_direct is None or shopify_direct.available)
+    )
+    allow_incomplete_ads = (
+        env_flag("ALLOW_INCOMPLETE_SHOPIFY_AD_SPEND_EMAIL")
+        or env_flag("ALLOW_INCOMPLETE_EMAIL")
+    )
+    if shopify_ad_spend_missing and not allow_incomplete_ads:
+        log.warning(
+            "Deferring Brevo email for %s — Shopify Ad Spend is Unavailable "
+            "(event=%s schedule=%r). Dashboard/archive written; later cron "
+            "will retry once Triple Whale responds.",
             report.report_day.isoformat(),
             os.getenv("GITHUB_EVENT_NAME", ""),
             os.getenv("SCHEDULE_CRON", ""),

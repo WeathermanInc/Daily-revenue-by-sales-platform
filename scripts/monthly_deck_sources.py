@@ -14,12 +14,14 @@ import logging
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -735,20 +737,82 @@ def load_triple_whale_credentials() -> dict[str, str]:
     return {"api_key": api_key, "shop_id": shop}
 
 
-def _tw_post(path: str, payload: dict[str, Any], api_key: str) -> Any:
+_TW_RETRYABLE_STATUS_CODES = {401, 408, 425, 429, 500, 502, 503, 504}
+
+
+def _tw_post(
+    path: str,
+    payload: dict[str, Any],
+    api_key: str,
+    *,
+    max_attempts: int = 4,
+    backoff_base: float = 2.0,
+) -> Any:
     body = json.dumps(payload).encode("utf-8")
-    req = Request(
-        f"{TW_API_BASE}{path}",
-        data=body,
-        headers={
-            "x-api-key": api_key,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
-    with urlopen(req, timeout=120) as resp:  # noqa: S310 — fixed Triple Whale API
-        return json.loads(resp.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    attempts = max(1, max_attempts)
+    for attempt in range(1, attempts + 1):
+        req = Request(
+            f"{TW_API_BASE}{path}",
+            data=body,
+            headers={
+                "x-api-key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "Weatherman-DailyReport/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=120) as resp:  # noqa: S310 — fixed Triple Whale API
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as exc:
+            snippet = ""
+            try:
+                raw_body = exc.read().decode("utf-8", errors="replace").strip()
+                snippet = raw_body[:300]
+            except Exception:  # noqa: BLE001
+                pass
+            detail = f"HTTP {exc.code} {exc.reason}" + (f": {snippet}" if snippet else "")
+            last_exc = RuntimeError(f"Triple Whale {path} failed ({detail})")
+            last_exc.__cause__ = exc
+            retryable = exc.code in _TW_RETRYABLE_STATUS_CODES
+            if not retryable or attempt >= attempts:
+                raise last_exc from exc
+            retry_after = 0.0
+            try:
+                ra_header = exc.headers.get("Retry-After") if exc.headers else None
+                if ra_header:
+                    retry_after = max(0.0, min(30.0, float(ra_header)))
+            except (TypeError, ValueError):
+                retry_after = 0.0
+            delay = max(retry_after, backoff_base * (2 ** (attempt - 1)))
+            log.warning(
+                "Triple Whale %s attempt %s/%s failed (%s); retrying in %.1fs",
+                path,
+                attempt,
+                attempts,
+                detail,
+                delay,
+            )
+            time.sleep(delay)
+        except (URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt >= attempts:
+                raise
+            delay = backoff_base * (2 ** (attempt - 1))
+            log.warning(
+                "Triple Whale %s attempt %s/%s network error (%s); retrying in %.1fs",
+                path,
+                attempt,
+                attempts,
+                exc,
+                delay,
+            )
+            time.sleep(delay)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError(f"Triple Whale {path} failed without exception")
 
 
 def _extract_sql_rows(body: Any) -> list[dict[str, Any]]:
@@ -786,19 +850,28 @@ def fetch_summary_metrics(
         "period": {"start": start.isoformat(), "end": end.isoformat()},
         "todayHour": today_hour,
     }
-    # Some tenants accept shopId; retry with both keys if needed.
     try:
         data = _tw_post("/summary-page/get-data", payload, api_key)
-    except Exception:  # noqa: BLE001
-        data = _tw_post(
-            "/summary-page/get-data",
-            {
-                "shopId": shop_id,
-                "dateRange": {"start": start.isoformat(), "end": end.isoformat()},
-                "todayHour": today_hour,
-            },
-            api_key,
-        )
+    except Exception as primary_exc:  # noqa: BLE001
+        # Only try alternate schema on 400/422 validation errors — never mask
+        # 401/429/5xx with a 403 from an invalid shopId payload.
+        cause = getattr(primary_exc, "__cause__", None)
+        status = getattr(cause, "code", None) if isinstance(cause, HTTPError) else None
+        if status not in (400, 422):
+            raise
+        try:
+            data = _tw_post(
+                "/summary-page/get-data",
+                {
+                    "shopId": shop_id,
+                    "dateRange": {"start": start.isoformat(), "end": end.isoformat()},
+                    "todayHour": today_hour,
+                },
+                api_key,
+                max_attempts=2,
+            )
+        except Exception:  # noqa: BLE001
+            raise primary_exc
     out: dict[str, float] = {}
     for metric in data.get("metrics") or []:
         mid = str(metric.get("id") or "")
