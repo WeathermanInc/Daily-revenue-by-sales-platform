@@ -6,8 +6,8 @@
     "Shirts": 0,
     "Umbrellas": 1
   },
-  "generated_at_utc": "2026-12-20T18:25:44.036579Z",
-  "gross_revenue": 39.0,
+  "generated_at_utc": "2026-12-21T22:05:38.401732Z",
+  "gross_revenue": 74.0,
   "order_count": 1,
   "queried_ship_node_types": [
     "SellerFulfilled",
@@ -33,14 +33,14 @@
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-19",
+  "report_date": "2026-12-20",
   "schema_version": 1,
   "sku_line_items": [
     {
       "category": "Umbrellas",
-      "gross_revenue": 39.0,
-      "item_name": "Weatherman Kids Stick Umbrella 29 Inches Soft Edge (Daniel Tiger)",
-      "sku": "1K001-DT1-00001-WFS",
+      "gross_revenue": 74.0,
+      "item_name": "Weatherman Trek Umbrella, 40 in, Auto Open (Sage)",
+      "sku": "FBM-12005-310-00003",
       "statuses": [
         "Shipped"
       ],
@@ -52,11 +52,11 @@
   "timezone": "America/New_York",
   "total_units": 1,
   "window_local": {
-    "end_exclusive": "2026-12-20T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-19T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-21T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-20T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-20T05:00:00Z",
-    "start_inclusive": "2026-12-19T05:00:00Z"
+    "end_exclusive": "2026-12-21T05:00:00Z",
+    "start_inclusive": "2026-12-20T05:00:00Z"
   }
 }
