@@ -4,11 +4,11 @@
     "Other": 0,
     "Ponchos": 0,
     "Shirts": 0,
-    "Umbrellas": 0
+    "Umbrellas": 2
   },
-  "generated_at_utc": "2026-12-25T19:51:29.909986Z",
-  "gross_revenue": 0.0,
-  "order_count": 0,
+  "generated_at_utc": "2026-12-26T18:53:20.898718Z",
+  "gross_revenue": 129.19,
+  "order_count": 2,
   "queried_ship_node_types": [
     "SellerFulfilled",
     "WFSFulfilled"
@@ -24,7 +24,7 @@
     "SellerFulfilled:Created": 0,
     "SellerFulfilled:Delivered": 0,
     "SellerFulfilled:Shipped": 0,
-    "WFSFulfilled:Acknowledged": 0,
+    "WFSFulfilled:Acknowledged": 2,
     "WFSFulfilled:Created": 0,
     "WFSFulfilled:Delivered": 0,
     "WFSFulfilled:Shipped": 0
@@ -33,19 +33,40 @@
     "revenue_variance": 0.0,
     "unit_variance": 0
   },
-  "report_date": "2026-12-24",
+  "report_date": "2026-12-25",
   "schema_version": 1,
-  "sku_line_items": [],
+  "sku_line_items": [
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 69.99,
+      "item_name": "Weatherman Trek Umbrella, 40 in, Auto Open (Black)",
+      "sku": "FBM-12005-001-221-51",
+      "statuses": [
+        "Acknowledged"
+      ],
+      "units": 1
+    },
+    {
+      "category": "Umbrellas",
+      "gross_revenue": 59.2,
+      "item_name": "Weatherman Compact Travel Umbrella Auto Open 38 Inches (Sage)",
+      "sku": "FBM-10001-310-00007",
+      "statuses": [
+        "Acknowledged"
+      ],
+      "units": 1
+    }
+  ],
   "source": "Walmart Marketplace Orders API",
   "status": "complete",
   "timezone": "America/New_York",
-  "total_units": 0,
+  "total_units": 2,
   "window_local": {
-    "end_exclusive": "2026-12-25T00:00:00 America/New_York",
-    "start_inclusive": "2026-12-24T00:00:00 America/New_York"
+    "end_exclusive": "2026-12-26T00:00:00 America/New_York",
+    "start_inclusive": "2026-12-25T00:00:00 America/New_York"
   },
   "window_utc": {
-    "end_exclusive": "2026-12-25T05:00:00Z",
-    "start_inclusive": "2026-12-24T05:00:00Z"
+    "end_exclusive": "2026-12-26T05:00:00Z",
+    "start_inclusive": "2026-12-25T05:00:00Z"
   }
 }
